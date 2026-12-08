@@ -7,6 +7,10 @@ from app.core.config import settings
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# Verified against when the username does not exist, so a login attempt costs
+# the same bcrypt work either way and response time does not reveal usernames.
+DUMMY_PASSWORD_HASH = pwd_context.hash("no-such-user")
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
