@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.models.admin import Admin
 from app.models.post import ContentStatus, Post, PostCategory
-from app.routers.deps import get_current_admin
+from app.routers.deps import get_current_admin, get_optional_admin
 from app.schemas.pagination import PaginatedResponse
 from app.schemas.post import PostCreate, PostResponse, PostUpdate
 from app.services.media import delete_media_by_url
@@ -56,6 +56,11 @@ def apply_status_transition(
             post.publicado_em = None
 
 
+def public_filters() -> tuple:
+    """Conditions a post must satisfy to be visible to anonymous visitors."""
+    return (Post.status == "published", Post.publicado_em <= datetime.now(UTC))
+
+
 @router.get("", response_model=PaginatedResponse[PostResponse])
 def list_posts(
     db: Annotated[Session, Depends(get_db)],
@@ -64,15 +69,12 @@ def list_posts(
     categoria: PostCategory | None = None,
     status_filter: Annotated[ContentStatus | None, Query(alias="status")] = None,
     publicados_only: Annotated[bool, Query()] = False,
+    admin: Annotated[Admin | None, Depends(get_optional_admin)] = None,
 ):
     query = db.query(Post)
 
-    if publicados_only:
-        now = datetime.now(UTC)
-        query = query.filter(
-            Post.status == "published",
-            Post.publicado_em <= now,
-        )
+    if publicados_only or admin is None:
+        query = query.filter(*public_filters())
     elif status_filter is not None:
         query = query.filter(Post.status == status_filter.value)
 
@@ -86,12 +88,20 @@ def list_posts(
 
 
 @router.get("/{identifier}", response_model=PostResponse)
-def get_post(identifier: str, db: Annotated[Session, Depends(get_db)]):
+def get_post(
+    identifier: str,
+    db: Annotated[Session, Depends(get_db)],
+    admin: Annotated[Admin | None, Depends(get_optional_admin)] = None,
+):
+    query = db.query(Post)
+    if admin is None:
+        query = query.filter(*public_filters())
+
     post = None
     if identifier.isdigit():
-        post = db.query(Post).filter(Post.id == int(identifier)).first()
+        post = query.filter(Post.id == int(identifier)).first()
     if post is None:
-        post = db.query(Post).filter(Post.slug == identifier).first()
+        post = query.filter(Post.slug == identifier).first()
     if post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post nao encontrado"

@@ -54,3 +54,27 @@ def test_timeline_event_missing_update_returns_404(db_session: Session, admin: A
         update_event(999, TimelineEventUpdate(titulo="Nao existe"), db_session, admin)
 
     assert exc_info.value.status_code == 404
+
+
+def test_anonymous_visitors_only_see_published_events(
+    db_session: Session, admin: Admin
+):
+    hidden = create_event(
+        TimelineEventCreate(
+            titulo="Rascunho",
+            data_evento="1900",
+            descricao="Nao publicado.",
+            publicado=False,
+        ),
+        db_session,
+        admin,
+    )
+
+    assert list_events(page=1, size=10, db=db_session).total == 0
+    assert list_events(page=1, size=10, db=db_session, admin=admin).total == 1
+
+    with pytest.raises(HTTPException) as exc_info:
+        get_event(hidden.id, db_session)
+    assert exc_info.value.status_code == 404
+
+    assert get_event(hidden.id, db_session, admin).id == hidden.id

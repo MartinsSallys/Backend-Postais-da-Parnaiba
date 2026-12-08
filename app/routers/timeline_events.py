@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.models.admin import Admin
 from app.models.timeline_event import TimelineEvent
-from app.routers.deps import get_current_admin
+from app.routers.deps import get_current_admin, get_optional_admin
 from app.schemas.pagination import PaginatedResponse
 from app.schemas.timeline_event import (
     TimelineEventCreate,
@@ -24,10 +24,11 @@ def list_events(
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
     publicados_only: Annotated[bool, Query()] = False,
+    admin: Annotated[Admin | None, Depends(get_optional_admin)] = None,
 ):
     query = db.query(TimelineEvent)
 
-    if publicados_only:
+    if publicados_only or admin is None:
         query = query.filter(TimelineEvent.publicado)
 
     total = query.count()
@@ -47,8 +48,15 @@ def list_events(
 
 
 @router.get("/{event_id}", response_model=TimelineEventResponse)
-def get_event(event_id: int, db: Annotated[Session, Depends(get_db)]):
-    event = db.query(TimelineEvent).filter(TimelineEvent.id == event_id).first()
+def get_event(
+    event_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    admin: Annotated[Admin | None, Depends(get_optional_admin)] = None,
+):
+    query = db.query(TimelineEvent).filter(TimelineEvent.id == event_id)
+    if admin is None:
+        query = query.filter(TimelineEvent.publicado)
+    event = query.first()
     if not event:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
