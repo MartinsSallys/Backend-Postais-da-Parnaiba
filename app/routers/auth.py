@@ -4,7 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.rate_limit import limiter
-from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.security import (
+    DUMMY_PASSWORD_HASH,
+    create_access_token,
+    get_password_hash,
+    verify_password,
+)
 from app.database.session import get_db
 from app.models.admin import Admin
 from app.routers.deps import get_current_admin
@@ -21,7 +26,8 @@ def login(
     db: Annotated[Session, Depends(get_db)],
 ):
     admin = db.query(Admin).filter(Admin.username == payload.username).first()
-    if admin is None or not verify_password(payload.password, admin.hashed_password):
+    hashed_password = admin.hashed_password if admin else DUMMY_PASSWORD_HASH
+    if not verify_password(payload.password, hashed_password) or admin is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario ou senha invalidos",

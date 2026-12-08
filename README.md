@@ -156,6 +156,17 @@ cliente nao consiga forjar:
 `X-Forwarded-For` nao e confiavel: o Render mantem o valor enviado pelo
 cliente. Por isso a imagem de producao roda o uvicorn com `--no-proxy-headers`.
 
+## Cabecalhos e validacao
+
+- Todas as respostas levam `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY` e `Referrer-Policy: no-referrer`. Em producao
+  (`ENVIRONMENT=production`) tambem `Strict-Transport-Security`, e fora do modo
+  debug uma `Content-Security-Policy` que nao permite carregar nada.
+- `/docs`, `/redoc` e `/openapi.json` so existem com `DEBUG=true`.
+- Os schemas limitam o tamanho dos campos de acordo com as colunas do banco;
+  valores maiores respondem 422.
+- `link_externo` dos eventos precisa comecar com `http://` ou `https://`.
+
 ## Categorias de posts
 
 - `cronica`

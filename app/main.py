@@ -3,7 +3,7 @@ import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
@@ -15,6 +15,16 @@ from app.core.rate_limit import limiter
 from app.routers import auth, health, postais, posts, timeline_events, upload
 
 logger = logging.getLogger(__name__)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
+# The API only serves JSON and images, so nothing needs to load or run.
+# Skipped in debug, where /docs pulls its assets from a CDN.
+API_CSP = "default-src 'none'; frame-ancestors 'none'"
+HSTS = "max-age=31536000; includeSubDomains"
 
 
 def create_app(run_startup_tasks: bool = True) -> FastAPI:
@@ -29,6 +39,7 @@ def create_app(run_startup_tasks: bool = True) -> FastAPI:
     api = FastAPI(
         title=settings.project_name,
         redirect_slashes=False,
+        openapi_url="/openapi.json" if settings.debug else None,
         docs_url="/docs" if settings.debug else None,
         redoc_url="/redoc" if settings.debug else None,
         lifespan=lifespan,
@@ -44,6 +55,17 @@ def create_app(run_startup_tasks: bool = True) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @api.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if not settings.debug:
+            response.headers.setdefault("Content-Security-Policy", API_CSP)
+        if settings.is_production:
+            response.headers.setdefault("Strict-Transport-Security", HSTS)
+        return response
 
     # --- Routers
     api.include_router(auth.router)

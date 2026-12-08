@@ -1,14 +1,14 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PostalBase(BaseModel):
-    titulo: str
+    titulo: str = Field(max_length=180)
     descricao: str
-    imagem_url: str | None = None
-    epoca: str
-    localizacao: str | None = None
+    imagem_url: str | None = Field(default=None, max_length=500)
+    epoca: str = Field(max_length=120)
+    localizacao: str | None = Field(default=None, max_length=180)
 
 
 class PostalCreate(PostalBase):
@@ -16,11 +16,11 @@ class PostalCreate(PostalBase):
 
 
 class PostalUpdate(BaseModel):
-    titulo: str | None = None
+    titulo: str | None = Field(default=None, max_length=180)
     descricao: str | None = None
-    imagem_url: str | None = None
-    epoca: str | None = None
-    localizacao: str | None = None
+    imagem_url: str | None = Field(default=None, max_length=500)
+    epoca: str | None = Field(default=None, max_length=120)
+    localizacao: str | None = Field(default=None, max_length=180)
 
 
 class PostalResponse(PostalBase):
