@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
 
+    # --- Client IP (rate limiting)
+    # Header set by a trusted proxy that clients cannot forge, e.g.
+    # "CF-Connecting-IP" on Render or "X-Real-IP" behind the bundled nginx.
+    # Empty: use the socket peer address.
+    client_ip_header: str = ""
+
     # --- Uploads
     upload_dir: str = "static/uploads"
     public_upload_prefix: str = "/static/uploads"

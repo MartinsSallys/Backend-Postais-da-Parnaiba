@@ -34,10 +34,16 @@ def test_post_crud_and_unique_slug(db_session: Session, admin: Admin):
     second = create_post(PostCreate(**payload), db_session, admin)
     assert second.slug == "a-parnaiba-antiga-2"
 
-    page = list_posts(db_session, page=1, size=10, status_filter=ContentStatus.draft)
+    page = list_posts(
+        db_session,
+        page=1,
+        size=10,
+        status_filter=ContentStatus.draft,
+        admin=admin,
+    )
     assert page["total"] == 2
 
-    found = get_post(first.slug, db_session)
+    found = get_post(first.slug, db_session, admin)
     assert found.id == first.id
 
     updated = update_post(
@@ -166,7 +172,7 @@ def test_public_api_filters_by_status(db_session: Session, admin: Admin):
     assert public["items"][0].titulo == "Published Post"
 
     all_drafts = list_posts(
-        db_session, page=1, size=50, status_filter=ContentStatus.draft
+        db_session, page=1, size=50, status_filter=ContentStatus.draft, admin=admin
     )
     assert all_drafts["total"] == 1
     assert all_drafts["items"][0].titulo == "Draft Post"
@@ -191,3 +197,49 @@ def test_existing_data_compatibility(db_session: Session, admin: Admin):
     assert found.resumo is None
     assert found.subtitulo is None
     assert found.atualizado_em is None
+
+
+def test_anonymous_visitors_only_see_published_posts(db_session: Session, admin: Admin):
+    future = datetime.now(UTC) + timedelta(days=7)
+    hidden = [
+        create_post(
+            PostCreate(
+                titulo=f"Oculto {status}",
+                autor="Admin",
+                categoria="cronica",
+                conteudo="Nao publico.",
+                status=status,
+                publicado_em=future if status == "scheduled" else None,
+            ),
+            db_session,
+            admin,
+        )
+        for status in ("draft", "scheduled")
+    ]
+    published = create_post(
+        PostCreate(
+            titulo="Visivel",
+            autor="Admin",
+            categoria="cronica",
+            conteudo="Publico.",
+            status="published",
+        ),
+        db_session,
+        admin,
+    )
+
+    anonymous = list_posts(db_session, page=1, size=50)
+    assert [p.id for p in anonymous["items"]] == [published.id]
+
+    drafts = list_posts(db_session, page=1, size=50, status_filter=ContentStatus.draft)
+    assert all(p.status == "published" for p in drafts["items"])
+
+    assert list_posts(db_session, page=1, size=50, admin=admin)["total"] == 3
+    assert get_post(published.slug, db_session).id == published.id
+
+    for post in hidden:
+        for identifier in (post.slug, str(post.id)):
+            with pytest.raises(HTTPException) as exc_info:
+                get_post(identifier, db_session)
+            assert exc_info.value.status_code == 404
+        assert get_post(post.slug, db_session, admin).id == post.id

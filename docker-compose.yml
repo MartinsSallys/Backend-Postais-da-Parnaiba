@@ -98,6 +98,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-postais_da_parnaiba}
       DEBUG: "false"
+      CLIENT_IP_HEADER: X-Real-IP
     depends_on:
       db:
         condition: service_healthy
