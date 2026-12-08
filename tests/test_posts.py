@@ -53,6 +53,7 @@ def test_post_crud_and_unique_slug(db_session: Session, admin: Admin):
         admin,
     )
     assert updated.slug == "nova-parnaiba-antiga"
+    assert updated.titulo == "Nova Parnaiba antiga"
     assert updated.categoria == "estudo"
 
     delete_post(first.id, db_session, admin)
@@ -243,3 +244,67 @@ def test_anonymous_visitors_only_see_published_posts(db_session: Session, admin:
                 get_post(identifier, db_session)
             assert exc_info.value.status_code == 404
         assert get_post(post.slug, db_session, admin).id == post.id
+
+
+def test_editing_published_post_keeps_date_and_slug(db_session: Session, admin: Admin):
+    post = create_post(
+        PostCreate(
+            titulo="Titulo original",
+            autor="Admin",
+            categoria="cronica",
+            conteudo="Conteudo.",
+            status="draft",
+        ),
+        db_session,
+        admin,
+    )
+
+    renamed_draft = update_post(
+        post.id, PostUpdate(titulo="Titulo do rascunho"), db_session, admin
+    )
+    assert renamed_draft.slug == "titulo-do-rascunho"
+
+    published = update_post(post.id, PostUpdate(status="published"), db_session, admin)
+    first_published_at = published.publicado_em
+    assert first_published_at is not None
+
+    edited = update_post(
+        post.id,
+        PostUpdate(titulo="Titulo novo", status="published"),
+        db_session,
+        admin,
+    )
+    assert edited.titulo == "Titulo novo"
+    assert edited.slug == "titulo-do-rascunho"
+    assert edited.publicado_em == first_published_at
+    assert get_post("titulo-do-rascunho", db_session).id == post.id
+
+    archived = update_post(
+        post.id,
+        PostUpdate(titulo="Titulo arquivado", status="archived"),
+        db_session,
+        admin,
+    )
+    assert archived.slug == "titulo-do-rascunho"
+
+
+def test_publishing_scheduled_post_sets_publication_date_to_now(
+    db_session: Session, admin: Admin
+):
+    future = datetime.now(UTC) + timedelta(days=7)
+    post = create_post(
+        PostCreate(
+            titulo="Agendado",
+            autor="Admin",
+            categoria="cronica",
+            conteudo="Conteudo.",
+            status="scheduled",
+            publicado_em=future,
+        ),
+        db_session,
+        admin,
+    )
+
+    update_post(post.id, PostUpdate(status="published"), db_session, admin)
+
+    assert get_post(post.slug, db_session).id == post.id
