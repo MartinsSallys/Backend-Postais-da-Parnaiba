@@ -42,8 +42,9 @@ def generate_unique_slug(db: Session, title: str, post_id: int | None = None) ->
 def apply_status_transition(
     post: Post, new_status: str, publicado_em: datetime | None
 ) -> None:
+    already_published = post.status == "published" and post.publicado_em is not None
     post.status = new_status
-    if new_status == "published" and publicado_em is None:
+    if new_status == "published" and publicado_em is None and not already_published:
         post.publicado_em = datetime.now(UTC)
     elif new_status == "draft":
         post.publicado_em = None
@@ -141,6 +142,8 @@ def update_post(
 
     data = payload.model_dump(exclude_unset=True)
     old_cover_url = post.imagem_capa_url
+    # Once a post has gone public its URL must not change with the title.
+    slug_follows_title = post.status in ("draft", "scheduled")
 
     if "status" in data:
         new_status = data["status"]
@@ -153,7 +156,7 @@ def update_post(
     for field, value in data.items():
         setattr(post, field, value)
 
-    if "titulo" in data:
+    if "titulo" in data and slug_follows_title:
         post.slug = generate_unique_slug(db, data["titulo"], post_id=post.id)
 
     post.atualizado_em = datetime.now(UTC)

@@ -118,6 +118,44 @@ curl -X POST http://127.0.0.1:8000/upload \
   -F "file=@foto.jpg"
 ```
 
+## Visibilidade do conteudo
+
+As rotas de leitura aceitam token opcional:
+
+- **Sem token** (visitante): `GET /posts` e `GET /posts/{id ou slug}` devolvem
+  apenas posts `published` com `publicado_em` ja vencido; rascunhos, agendados
+  e arquivados respondem 404. `GET /timeline-events` devolve apenas eventos
+  com `publicado=true`.
+- **Com token de admin**: tudo e devolvido, e os filtros `status` e
+  `publicados_only` funcionam.
+
+Postais sao sempre publicos.
+
+## Regras de edicao de posts
+
+- `publicado_em` e preenchido quando o post passa a `published` e nao muda em
+  edicoes seguintes.
+- O slug acompanha o titulo enquanto o post e `draft` ou `scheduled`. Depois
+  de publicado ou arquivado o slug fica fixo, para nao quebrar links.
+- Posts `scheduled` nao sao publicados automaticamente; e preciso mudar o
+  status para `published`.
+
+## Limite de tentativas de login
+
+`POST /auth/login` e `POST /auth/change-password` aceitam 5 chamadas por
+minuto por cliente. O IP do cliente vem do cabecalho indicado em
+`CLIENT_IP_HEADER`, que deve ser um cabecalho definido pelo proxy e que o
+cliente nao consiga forjar:
+
+| Ambiente | Valor |
+|---|---|
+| Render | `CF-Connecting-IP` (ja definido no `render.yaml`) |
+| VPS com o nginx do projeto | `X-Real-IP` (ja definido no `docker-compose.yml`) |
+| Desenvolvimento local | vazio (usa o IP da conexao) |
+
+`X-Forwarded-For` nao e confiavel: o Render mantem o valor enviado pelo
+cliente. Por isso a imagem de producao roda o uvicorn com `--no-proxy-headers`.
+
 ## Categorias de posts
 
 - `cronica`
@@ -153,3 +191,10 @@ curl http://localhost/api/health   # {"status":"ok"}
 make logs                          # logs dos containers
 make status                        # status dos containers
 ```
+
+## Deploy (Render)
+
+O `render.yaml` descreve o servico. Segredos (`DATABASE_URL`, `SECRET_KEY`,
+`ADMIN_*`, `CORS_ORIGINS`, `CLOUDINARY_*`) sao preenchidos no painel do Render.
+Se o servico nao foi criado pelo blueprint, confirme tambem que
+`CLIENT_IP_HEADER=CF-Connecting-IP` existe no painel.
