@@ -62,6 +62,25 @@ def public_filters() -> tuple:
     return (Post.status == "published", Post.publicado_em <= datetime.now(UTC))
 
 
+def publish_due_scheduled_posts(db: Session) -> None:
+    """Promote scheduled posts whose publication time has arrived.
+
+    There is no background worker, so the promotion happens on read: the first
+    request after the scheduled time flips the status and sees the post.
+    """
+    updated = (
+        db.query(Post)
+        .filter(
+            Post.status == ContentStatus.scheduled.value,
+            Post.publicado_em.is_not(None),
+            Post.publicado_em <= datetime.now(UTC),
+        )
+        .update({Post.status: ContentStatus.published.value}, synchronize_session=False)
+    )
+    if updated:
+        db.commit()
+
+
 @router.get("", response_model=PaginatedResponse[PostResponse])
 def list_posts(
     db: Annotated[Session, Depends(get_db)],
@@ -72,6 +91,7 @@ def list_posts(
     publicados_only: Annotated[bool, Query()] = False,
     admin: Annotated[Admin | None, Depends(get_optional_admin)] = None,
 ):
+    publish_due_scheduled_posts(db)
     query = db.query(Post)
 
     if publicados_only or admin is None:
@@ -94,6 +114,7 @@ def get_post(
     db: Annotated[Session, Depends(get_db)],
     admin: Annotated[Admin | None, Depends(get_optional_admin)] = None,
 ):
+    publish_due_scheduled_posts(db)
     query = db.query(Post)
     if admin is None:
         query = query.filter(*public_filters())

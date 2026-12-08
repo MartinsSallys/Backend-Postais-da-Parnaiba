@@ -308,3 +308,49 @@ def test_publishing_scheduled_post_sets_publication_date_to_now(
     update_post(post.id, PostUpdate(status="published"), db_session, admin)
 
     assert get_post(post.slug, db_session).id == post.id
+
+
+def test_due_scheduled_post_is_published_on_read(db_session: Session, admin: Admin):
+    past = datetime.now(UTC) - timedelta(minutes=1)
+    post = create_post(
+        PostCreate(
+            titulo="Agendado no passado",
+            autor="Admin",
+            categoria="cronica",
+            conteudo="Conteudo.",
+            status="scheduled",
+            publicado_em=past,
+        ),
+        db_session,
+        admin,
+    )
+    assert post.status == "scheduled"
+
+    anonymous = list_posts(db_session, page=1, size=50)
+    assert [p.id for p in anonymous["items"]] == [post.id]
+
+    db_session.refresh(post)
+    assert post.status == "published"
+    assert get_post(post.slug, db_session).id == post.id
+
+
+def test_future_scheduled_post_stays_hidden(db_session: Session, admin: Admin):
+    future = datetime.now(UTC) + timedelta(days=7)
+    post = create_post(
+        PostCreate(
+            titulo="Agendado no futuro",
+            autor="Admin",
+            categoria="cronica",
+            conteudo="Conteudo.",
+            status="scheduled",
+            publicado_em=future,
+        ),
+        db_session,
+        admin,
+    )
+
+    anonymous = list_posts(db_session, page=1, size=50)
+    assert anonymous["items"] == []
+
+    db_session.refresh(post)
+    assert post.status == "scheduled"
