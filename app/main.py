@@ -12,7 +12,15 @@ from sqlalchemy import inspect
 
 from app.core.config import settings
 from app.core.rate_limit import limiter
-from app.routers import auth, health, postais, posts, timeline_events, upload
+from app.routers import (
+    auth,
+    health,
+    instagram,
+    postais,
+    posts,
+    timeline_events,
+    upload,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +81,7 @@ def create_app(run_startup_tasks: bool = True) -> FastAPI:
     api.include_router(posts.router)
     api.include_router(timeline_events.router)
     api.include_router(upload.router)
+    api.include_router(instagram.router)
     api.include_router(health.router)  # Health check endpoint
 
     # --- Static files (local dev uploads; Cloudinary is used in production)
