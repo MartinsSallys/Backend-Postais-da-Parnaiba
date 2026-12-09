@@ -17,6 +17,9 @@ dependencies = [
     "taskipy>=1.14.0,<2.0.0",
     "cloudinary (>=1.47.0,<2.0.0)",
     "pyjwt (>=2.15.1,<3.0.0)",
+    "httpx (>=0.27.0,<0.28.0)",
+    "cryptography (>=43,<48)",
+    "pillow (>=10.4,<13)",
 ]
 
 [tool.poetry]
@@ -25,7 +28,6 @@ package-mode = false
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3.0"
 ruff = "^0.8.0"
-httpx = ">=0.27.0,<0.28.0"
 alembic = "^1.20.1"
 
 [tool.taskipy.tasks]

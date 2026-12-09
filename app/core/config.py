@@ -39,6 +39,24 @@ class Settings(BaseSettings):
     cloudinary_api_secret: str = ""
     cloudinary_folder: str = "postais-da-parnaiba"
 
+    # --- Instagram / Meta Graph API (optional)
+    # Unified Login (Facebook Login for Business). When these are empty the
+    # Instagram endpoints respond 503 and the rest of the site is unaffected.
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    # Login configuration id (Facebook Login for Business). When set it is sent
+    # instead of a raw scope list, which is the recommended unified-login flow.
+    ig_config_id: str = ""
+    ig_redirect_uri: str = ""
+    ig_api_version: str = "v27.0"
+    # Long-lived token with a dedicated key; falls back to SECRET_KEY.
+    instagram_token_key: str = ""
+    # Public origin of the site, used in captions and in the OAuth redirect.
+    site_public_url: str = "https://postais-da-parnaiba.acervo-parnaibano.workers.dev"
+    # Public origin of this API, used to absolutize /static upload URLs.
+    api_public_url: str = "https://postais-api.onrender.com"
+    ig_default_hashtags: str = "#PostaisDaParnaiba #Parnaiba #Piaui"
+
     # --- CORS
     cors_origins: list[str] = [
         "http://localhost",
@@ -67,6 +85,16 @@ class Settings(BaseSettings):
                 self.cloudinary_cloud_name,
                 self.cloudinary_api_key,
                 self.cloudinary_api_secret,
+            ]
+        )
+
+    @property
+    def instagram_enabled(self) -> bool:
+        return all(
+            [
+                self.meta_app_id,
+                self.meta_app_secret,
+                self.ig_redirect_uri,
             ]
         )
 

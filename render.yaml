@@ -46,3 +46,22 @@ services:
         value: HS256
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "60"
+      # --- Instagram (Unified Login). Leave META_APP_ID empty to disable.
+      - key: META_APP_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: IG_CONFIG_ID
+        sync: false
+      - key: INSTAGRAM_TOKEN_KEY
+        sync: false
+      - key: IG_REDIRECT_URI
+        value: https://postais-api.onrender.com/instagram/callback
+      - key: IG_API_VERSION
+        value: v27.0
+      - key: SITE_PUBLIC_URL
+        value: https://postais-da-parnaiba.acervo-parnaibano.workers.dev
+      - key: API_PUBLIC_URL
+        value: https://postais-api.onrender.com
+      - key: IG_DEFAULT_HASHTAGS
+        value: "#PostaisDaParnaiba #Parnaiba #Piaui"
